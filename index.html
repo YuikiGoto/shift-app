@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>バイトシフト確認</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-12">
+
+  <!-- ヘッダー -->
+  <header class="bg-indigo-600 text-white shadow sticky top-0 z-10">
+    <div class="max-w-md mx-auto px-4 py-3 flex justify-between items-center">
+      <h1 class="text-lg font-bold tracking-wide">シフト確認表</h1>
+      <div class="flex bg-indigo-700 rounded-lg p-1 text-xs font-medium">
+        <button id="tab-view" class="px-3 py-1.5 rounded-md bg-white text-indigo-700 shadow-sm transition">
+          確認
+        </button>
+        <button id="tab-edit" class="px-3 py-1.5 rounded-md text-indigo-100 hover:text-white transition">
+          登録・編集
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto px-4 pt-4">
+
+    <!-- ==================== 1. シフト確認ビュー ==================== -->
+    <section id="view-section">
+      <!-- フィルターエリア -->
+      <div class="bg-white rounded-xl p-3 shadow-sm mb-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <label for="highlight-user" class="text-xs font-bold text-slate-500 whitespace-nowrap">
+            自分の名前を強調:
+          </label>
+          <select id="highlight-user" class="w-full text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50">
+            <option value="">すべて通常表示</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-slate-600 pt-1 border-t border-slate-100">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="filter-upcoming" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
+            <span>今日以降のシフトのみ表示</span>
+          </label>
+          <span id="shift-count" class="text-slate-400">読み込み中...</span>
+        </div>
+      </div>
+
+      <!-- 日付ごとのシフト一覧 -->
+      <div id="shift-list" class="space-y-4"></div>
+    </section>
+
+    <!-- ==================== 2. シフト登録・編集ビュー ==================== -->
+    <section id="edit-section" class="hidden space-y-4">
+      <!-- 簡易ロック画面 -->
+      <div id="auth-box" class="bg-white rounded-xl p-5 shadow-sm text-center space-y-3">
+        <p class="text-sm font-bold text-slate-700">編集用パスコードを入力</p>
+        <p class="text-xs text-slate-400">※誤操作防止用（初期設定: 1234）</p>
+        <div class="flex gap-2 justify-center">
+          <input type="password" id="passcode-input" placeholder="パスコード"
+            class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-36 text-center" />
+          <button id="unlock-btn" class="bg-indigo-600 text-white text-sm font-bold px-4 py-2 rounded-lg hover:bg-indigo-700">
+            解除
+          </button>
+        </div>
+      </div>
+
+      <!-- 登録フォーム（ロック解除後に表示） -->
+      <div id="editor-box" class="hidden space-y-4">
+        <form id="add-shift-form" class="bg-white rounded-xl p-4 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-slate-700 border-b pb-2">新規シフト登録</h2>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">日付</label>
+            <input type="date" id="input-date" required
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">スタッフ名</label>
+              <input type="text" id="input-name" placeholder="例: 佐藤" required
+                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">ポジション（任意）</label>
+              <input type="text" id="input-role" placeholder="例: キッチン"
+                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">開始時間</label>
+              <input type="time" id="input-start" value="17:00" required
+                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">終了時間</label>
+              <input type="time" id="input-end" value="22:00" required
+                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <button type="submit"
+            class="w-full bg-indigo-600 text-white font-bold text-sm py-2.5 rounded-lg hover:bg-indigo-700 transition">
+            シフトを追加する
+          </button>
+        </form>
+
+        <!-- 削除用リスト -->
+        <div class="bg-white rounded-xl p-4 shadow-sm">
+          <h2 class="text-sm font-bold text-slate-700 border-b pb-2 mb-3">登録済みシフトの削除</h2>
+          <div id="delete-list" class="space-y-2 text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDm5SP9AkblLGoFX7X26i3-Mdd8X9z-Oss",
+  authDomain: "kokubunji-shift-friend.firebaseapp.com",
+  projectId: "kokubunji-shift-friend",
+  storageBucket: "kokubunji-shift-friend.firebasestorage.app",
+  messagingSenderId: "654427176401",
+  appId: "1:654427176401:web:51fd56641ff8e99ddb34f0",
+  measurementId: "G-W544F5XG62"
+};
+
+
+    // 編集画面の簡易パスコード（必要に応じて変更）
+    const ADMIN_PASSCODE = "1234";
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const shiftsCol = collection(db, "shifts");
+
+    let allShifts = [];
+    const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
+
+    // DOM要素
+    const tabView = document.getElementById("tab-view");
+    const tabEdit = document.getElementById("tab-edit");
+    const viewSection = document.getElementById("view-section");
+    const editSection = document.getElementById("edit-section");
+    const shiftListEl = document.getElementById("shift-list");
+    const deleteListEl = document.getElementById("delete-list");
+    const highlightSelect = document.getElementById("highlight-user");
+    const filterUpcoming = document.getElementById("filter-upcoming");
+    const shiftCountEl = document.getElementById("shift-count");
+
+    // 初期日付を今日に設定
+    const todayStr = new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD形式
+    document.getElementById("input-date").value = todayStr;
+
+    // タブ切り替え
+    tabView.addEventListener("click", () => {
+      viewSection.classList.remove("hidden");
+      editSection.classList.add("hidden");
+      tabView.className = "px-3 py-1.5 rounded-md bg-white text-indigo-700 shadow-sm transition";
+      tabEdit.className = "px-3 py-1.5 rounded-md text-indigo-100 hover:text-white transition";
+    });
+
+    tabEdit.addEventListener("click", () => {
+      viewSection.classList.add("hidden");
+      editSection.classList.remove("hidden");
+      tabEdit.className = "px-3 py-1.5 rounded-md bg-white text-indigo-700 shadow-sm transition";
+      tabView.className = "px-3 py-1.5 rounded-md text-indigo-100 hover:text-white transition";
+    });
+
+    // パスコード解除
+    document.getElementById("unlock-btn").addEventListener("click", () => {
+      const val = document.getElementById("passcode-input").value;
+      if (val === ADMIN_PASSCODE) {
+        document.getElementById("auth-box").classList.add("hidden");
+        document.getElementById("editor-box").classList.remove("hidden");
+      } else {
+        alert("パスコードが違います");
+      }
+    });
+
+    // Firestoreからリアルタイムでデータ取得
+    const q = query(shiftsCol, orderBy("date", "asc"), orderBy("start", "asc"));
+    onSnapshot(q, (snapshot) => {
+      allShifts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      updateUserFilterOptions();
+      renderShifts();
+      renderDeleteList();
+    });
+
+    // スタッフ名プルダウンの更新
+    function updateUserFilterOptions() {
+      const currentVal = highlightSelect.value;
+      const names = [...new Set(allShifts.map(s => s.name))].sort();
+      highlightSelect.innerHTML = `<option value="">すべて通常表示</option>` +
+        names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+      highlightSelect.value = currentVal;
+    }
+
+    // シフト一覧の描画（日付ごとにグループ化）
+    function renderShifts() {
+      const selectedUser = highlightSelect.value;
+      const onlyUpcoming = filterUpcoming.checked;
+
+      const filtered = allShifts.filter(s => !onlyUpcoming || s.date >= todayStr);
+      shiftCountEl.textContent = `${filtered.length}件表示`;
+
+      if (filtered.length === 0) {
+        shiftListEl.innerHTML = `<div class="text-center text-sm text-slate-400 py-10">表示するシフトがありません</div>`;
+        return;
+      }
+
+      // 日付をキーにしてグループ化
+      const grouped = {};
+      filtered.forEach(s => {
+        if (!grouped[s.date]) grouped[s.date] = [];
+        grouped[s.date].push(s);
+      });
+
+      shiftListEl.innerHTML = Object.entries(grouped).map(([date, items]) => {
+        const d = new Date(date + "T00:00:00");
+        const dayOfWeek = weekdays[d.getDay()];
+        const isToday = date === todayStr;
+        const dayColor = d.getDay() === 0 ? "text-rose-600" : d.getDay() === 6 ? "text-blue-600" : "text-slate-700";
+
+        const cardsHtml = items.map(item => {
+          const isMe = selectedUser && item.name === selectedUser;
+          const cardStyle = isMe
+            ? "bg-amber-50 border-amber-400 ring-1 ring-amber-400"
+            : "bg-white border-slate-200";
+
+          return `
+            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border ${cardStyle}">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm ${isMe ? "text-amber-900" : "text-slate-800"}">
+                  ${escapeHtml(item.name)}
+                </span>
+                ${item.role ? `<span class="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">${escapeHtml(item.role)}</span>` : ""}
+              </div>
+              <div class="text-sm font-mono font-medium text-slate-600">
+                ${escapeHtml(item.start)} - ${escapeHtml(item.end)}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2 px-1">
+              <span class="text-sm font-bold ${dayColor}">
+                ${date.replace(/-/g, "/")} (${dayOfWeek})
+              </span>
+              ${isToday ? `<span class="text-[10px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full">TODAY</span>` : ""}
+              <span class="text-xs text-slate-400 ml-auto">${items.length}人</span>
+            </div>
+            <div class="space-y-1.5">${cardsHtml}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 削除リストの描画
+    function renderDeleteList() {
+      if (allShifts.length === 0) {
+        deleteListEl.innerHTML = `<p class="text-xs text-slate-400">データがありません</p>`;
+        return;
+      }
+      deleteListEl.innerHTML = allShifts.map(s => `
+        <div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
+          <div>
+            <span class="text-xs text-slate-500">${s.date}</span>
+            <span class="font-bold ml-1">${escapeHtml(s.name)}</span>
+            <span class="text-xs text-slate-500 ml-1">(${s.start}-${s.end})</span>
+          </div>
+          <button data-id="${s.id}" class="delete-btn text-xs bg-rose-50 text-rose-600 px-2.5 py-1 rounded hover:bg-rose-100">
+            削除
+          </button>
+        </div>
+      `).join("");
+
+      document.querySelectorAll(".delete-btn").forEach(btn => {
+        btn.addEventListener("click", async (e) => {
+          if (!confirm("このシフトを削除しますか？")) return;
+          await deleteDoc(doc(db, "shifts", e.target.dataset.id));
+        });
+      });
+    }
+
+    // シフト追加処理
+    document.getElementById("add-shift-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const date = document.getElementById("input-date").value;
+      const name = document.getElementById("input-name").value.trim();
+      const role = document.getElementById("input-role").value.trim();
+      const start = document.getElementById("input-start").value;
+      const end = document.getElementById("input-end").value;
+
+      await addDoc(shiftsCol, { date, name, role, start, end });
+      document.getElementById("input-name").value = "";
+      alert("登録しました");
+    });
+
+    // イベントリスナー
+    highlightSelect.addEventListener("change", renderShifts);
+    filterUpcoming.addEventListener("change", renderShifts);
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return str.replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+  </script>
+</body>
+</html>
