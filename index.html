@@ -9,14 +9,14 @@
 <body class="bg-slate-100 text-slate-800 min-h-screen pb-12">
 
   <!-- ヘッダー -->
-  <header class="bg-indigo-600 text-white shadow sticky top-0 z-10">
+  <header class="bg-emerald-600 text-white shadow sticky top-0 z-10">
     <div class="max-w-md mx-auto px-4 py-3 flex justify-between items-center">
       <h1 class="text-lg font-bold tracking-wide">シフト確認表</h1>
-      <div class="flex bg-indigo-700 rounded-lg p-1 text-xs font-medium">
-        <button id="tab-view" class="px-3 py-1.5 rounded-md bg-white text-indigo-700 shadow-sm transition">
+      <div class="flex bg-emerald-700 rounded-lg p-1 text-xs font-medium">
+        <button id="tab-view" class="px-3 py-1.5 rounded-md bg-white text-emerald-700 shadow-sm transition">
           確認
         </button>
-        <button id="tab-edit" class="px-3 py-1.5 rounded-md text-indigo-100 hover:text-white transition">
+        <button id="tab-edit" class="px-3 py-1.5 rounded-md text-emerald-100 hover:text-white transition">
           登録・編集
         </button>
       </div>
@@ -31,7 +31,7 @@
       <div class="bg-white rounded-xl p-3 shadow-sm mb-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <label for="highlight-user" class="text-xs font-bold text-slate-500 whitespace-nowrap">
-            自分の名前を強調:
+            名前で検索:
           </label>
           <select id="highlight-user" class="w-full text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50">
             <option value="">すべて通常表示</option>
@@ -40,7 +40,7 @@
 
         <div class="flex items-center justify-between text-xs text-slate-600 pt-1 border-t border-slate-100">
           <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" id="filter-upcoming" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
+            <input type="checkbox" id="filter-upcoming" checked class="rounded text-emerald-600 focus:ring-emerald-500" />
             <span>今日以降のシフトのみ表示</span>
           </label>
           <span id="shift-count" class="text-slate-400">読み込み中...</span>
@@ -60,7 +60,7 @@
         <div class="flex gap-2 justify-center">
           <input type="password" id="passcode-input" placeholder="パスコード"
             class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-36 text-center" />
-          <button id="unlock-btn" class="bg-indigo-600 text-white text-sm font-bold px-4 py-2 rounded-lg hover:bg-indigo-700">
+          <button id="unlock-btn" class="bg-emerald-600 text-white text-sm font-bold px-4 py-2 rounded-lg hover:bg-emerald-700">
             解除
           </button>
         </div>
@@ -104,7 +104,7 @@
           </div>
 
           <button type="submit"
-            class="w-full bg-indigo-600 text-white font-bold text-sm py-2.5 rounded-lg hover:bg-indigo-700 transition">
+            class="w-full bg-emerald-600 text-white font-bold text-sm py-2.5 rounded-lg hover:bg-emerald-700 transition">
             シフトを追加する
           </button>
         </form>
@@ -169,15 +169,15 @@ const firebaseConfig = {
     tabView.addEventListener("click", () => {
       viewSection.classList.remove("hidden");
       editSection.classList.add("hidden");
-      tabView.className = "px-3 py-1.5 rounded-md bg-white text-indigo-700 shadow-sm transition";
-      tabEdit.className = "px-3 py-1.5 rounded-md text-indigo-100 hover:text-white transition";
+      tabView.className = "px-3 py-1.5 rounded-md bg-white text-emerald-700 shadow-sm transition";
+      tabEdit.className = "px-3 py-1.5 rounded-md text-emerald-100 hover:text-white transition";
     });
 
     tabEdit.addEventListener("click", () => {
       viewSection.classList.add("hidden");
       editSection.classList.remove("hidden");
-      tabEdit.className = "px-3 py-1.5 rounded-md bg-white text-indigo-700 shadow-sm transition";
-      tabView.className = "px-3 py-1.5 rounded-md text-indigo-100 hover:text-white transition";
+      tabEdit.className = "px-3 py-1.5 rounded-md bg-white text-emerald-700 shadow-sm transition";
+      tabView.className = "px-3 py-1.5 rounded-md text-emerald-100 hover:text-white transition";
     });
 
     // パスコード解除
@@ -262,7 +262,7 @@ const firebaseConfig = {
               <span class="text-sm font-bold ${dayColor}">
                 ${date.replace(/-/g, "/")} (${dayOfWeek})
               </span>
-              ${isToday ? `<span class="text-[10px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full">TODAY</span>` : ""}
+              ${isToday ? `<span class="text-[10px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-full">TODAY</span>` : ""}
               <span class="text-xs text-slate-400 ml-auto">${items.length}人</span>
             </div>
             <div class="space-y-1.5">${cardsHtml}</div>
