@@ -68,38 +68,38 @@
 
       <!-- 登録フォーム（ロック解除後に表示） -->
       <div id="editor-box" class="hidden space-y-4">
-        <form id="add-shift-form" class="bg-white rounded-xl p-4 shadow-sm space-y-3">
+     <form id="add-shift-form" class="bg-white rounded-xl p-4 shadow-sm space-y-3">
           <h2 class="text-sm font-bold text-slate-700 border-b pb-2">新規シフト登録</h2>
 
           <div>
             <label class="block text-xs font-bold text-slate-500 mb-1">日付</label>
             <input type="date" id="input-date" required
-              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              class="block w-full min-w-0 max-w-full h-[38px] appearance-none bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
           </div>
 
           <div class="grid grid-cols-2 gap-2">
-            <div>
+            <div class="min-w-0">
               <label class="block text-xs font-bold text-slate-500 mb-1">スタッフ名</label>
               <input type="text" id="input-name" placeholder="例: 大久保" required
-                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                class="block w-full min-w-0 h-[38px] bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
             </div>
-            <div>
+            <div class="min-w-0">
               <label class="block text-xs font-bold text-slate-500 mb-1">ポジション（任意）</label>
               <input type="text" id="input-role" placeholder="例: キッチン"
-                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                class="block w-full min-w-0 h-[38px] bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
             </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
-            <div>
+            <div class="min-w-0">
               <label class="block text-xs font-bold text-slate-500 mb-1">開始時間</label>
               <input type="time" id="input-start" value="17:00" required
-                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                class="block w-full min-w-0 max-w-full h-[38px] appearance-none bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
             </div>
-            <div>
+            <div class="min-w-0">
               <label class="block text-xs font-bold text-slate-500 mb-1">終了時間</label>
               <input type="time" id="input-end" value="22:00" required
-                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                class="block w-full min-w-0 max-w-full h-[38px] appearance-none bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
             </div>
           </div>
 
