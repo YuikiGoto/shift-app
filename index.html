@@ -56,7 +56,7 @@
       <!-- 簡易ロック画面 -->
       <div id="auth-box" class="bg-white rounded-xl p-5 shadow-sm text-center space-y-3">
         <p class="text-sm font-bold text-slate-700">編集用パスコードを入力</p>
-        <p class="text-xs text-slate-400">※誤操作防止用（初期設定: 1234）</p>
+        <p class="text-xs text-slate-400">※大久保さんの誕生日</p>
         <div class="flex gap-2 justify-center">
           <input type="password" id="passcode-input" placeholder="パスコード"
             class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-36 text-center" />
@@ -80,7 +80,7 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-xs font-bold text-slate-500 mb-1">スタッフ名</label>
-              <input type="text" id="input-name" placeholder="例: 佐藤" required
+              <input type="text" id="input-name" placeholder="例: 大久保" required
                 class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
             </div>
             <div>
@@ -141,7 +141,7 @@ const firebaseConfig = {
 
 
     // 編集画面の簡易パスコード（必要に応じて変更）
-    const ADMIN_PASSCODE = "1234";
+    const ADMIN_PASSCODE = "0518";
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
