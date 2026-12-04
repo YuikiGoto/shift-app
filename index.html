@@ -234,4 +234,265 @@
     });
 
     // Firestoreからリアルタイムでデータ取得
-    const q = query
+    const q = query(shiftsCol, orderBy("date", "asc"), orderBy("start", "asc"));
+    onSnapshot(q, (snapshot) => {
+      allShifts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      updateUserFilterOptions();
+      updateMonthFilterOptions();
+      renderShifts();
+      renderRanking();
+      renderDeleteList();
+    });
+
+    // スタッフ名プルダウンの更新
+    function updateUserFilterOptions() {
+      const currentVal = highlightSelect.value;
+      const names = [...new Set(allShifts.map(s => s.name))].sort();
+      highlightSelect.innerHTML = `<option value="">すべて表示</option>` +
+        names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+      highlightSelect.value = currentVal;
+    }
+
+    // ランキング用「月」プルダウンの更新
+    function updateMonthFilterOptions() {
+      const prevVal = rankMonthSelect.value;
+      const monthsSet = new Set(allShifts.map(s => s.date.slice(0, 7)));
+      monthsSet.add(currentMonthStr); // 今月を常に選択肢に含める
+      const months = [...monthsSet].sort().reverse(); // 新しい月が上
+
+      rankMonthSelect.innerHTML = months.map(m => {
+        const [y, mo] = m.split("-");
+        return `<option value="${m}">${y}年${Number(mo)}月</option>`;
+      }).join("");
+
+      if (prevVal && months.includes(prevVal)) {
+        rankMonthSelect.value = prevVal;
+      } else {
+        rankMonthSelect.value = currentMonthStr;
+      }
+    }
+
+    // 勤務時間（分）の計算（日跨ぎシフトにも対応）
+    function calcMinutes(startStr, endStr) {
+      if (!startStr || !endStr) return 0;
+      const [sh, sm] = startStr.split(":").map(Number);
+      const [eh, em] = endStr.split(":").map(Number);
+      if (isNaN(sh) || isNaN(sm) || isNaN(eh) || isNaN(em)) return 0;
+
+      let diff = (eh * 60 + em) - (sh * 60 + sm);
+      if (diff < 0) diff += 24 * 60; // 22:00〜02:00のような日跨ぎに対応
+      return diff;
+    }
+
+    // 分を「〇時間〇分」形式に変換
+    function formatDuration(totalMinutes) {
+      const hours = Math.floor(totalMinutes / 60);
+      const mins = totalMinutes % 60;
+      if (mins === 0) return `${hours}時間`;
+      return `${hours}時間${mins}分`;
+    }
+
+    // ランキングの描画
+    function renderRanking() {
+      const targetMonth = rankMonthSelect.value || currentMonthStr;
+      const monthShifts = allShifts.filter(s => s.date.startsWith(targetMonth));
+
+      // スタッフごとに集計
+      const statsMap = {};
+      let totalAllMinutes = 0;
+
+      monthShifts.forEach(s => {
+        const mins = calcMinutes(s.start, s.end);
+        totalAllMinutes += mins;
+        if (!statsMap[s.name]) {
+          statsMap[s.name] = { name: s.name, minutes: 0, count: 0 };
+        }
+        statsMap[s.name].minutes += mins;
+        statsMap[s.name].count += 1;
+      });
+
+      const ranking = Object.values(statsMap).sort((a, b) => {
+        if (b.minutes !== a.minutes) return b.minutes - a.minutes;
+        if (b.count !== a.count) return b.count - a.count;
+        return a.name.localeCompare(b.name, "ja");
+      });
+
+      // サマリー更新
+      document.getElementById("summary-members").textContent = `${ranking.length} 人`;
+      document.getElementById("summary-hours").textContent = formatDuration(totalAllMinutes);
+
+      if (ranking.length === 0) {
+        rankListEl.innerHTML = `<div class="text-center text-sm text-slate-400 py-10">この月のシフトデータがありません</div>`;
+        return;
+      }
+
+      const topMinutes = ranking[0].minutes || 1;
+      let currentRank = 1;
+
+      rankListEl.innerHTML = ranking.map((item, index) => {
+        if (index > 0 && item.minutes < ranking[index - 1].minutes) {
+          currentRank = index + 1;
+        }
+
+        // 順位ごとのバッジ・カード装飾
+        let badgeHtml = `<span class="w-7 h-7 rounded-full bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center">${currentRank}</span>`;
+        let cardBorder = "bg-white border-slate-200";
+        let barColor = "bg-emerald-500";
+
+        if (currentRank === 1) {
+          badgeHtml = `<span class="w-7 h-7 rounded-full bg-amber-100 text-amber-700 font-bold text-sm flex items-center justify-center">🥇</span>`;
+          cardBorder = "bg-amber-50/40 border-amber-300";
+          barColor = "bg-amber-400";
+        } else if (currentRank === 2) {
+          badgeHtml = `<span class="w-7 h-7 rounded-full bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center">🥈</span>`;
+          cardBorder = "bg-white border-slate-300";
+          barColor = "bg-slate-400";
+        } else if (currentRank === 3) {
+          badgeHtml = `<span class="w-7 h-7 rounded-full bg-orange-100 text-orange-700 font-bold text-sm flex items-center justify-center">🥉</span>`;
+          cardBorder = "bg-white border-orange-200";
+          barColor = "bg-orange-400";
+        }
+
+        const ratio = Math.round((item.minutes / topMinutes) * 100);
+        const decimalHours = (item.minutes / 60).toFixed(1);
+
+        return `
+          <div class="rounded-xl border p-3.5 shadow-sm ${cardBorder}">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${badgeHtml}
+                <div class="truncate">
+                  <p class="font-bold text-sm text-slate-800 truncate">${escapeHtml(item.name)}</p>
+                  <p class="text-[11px] text-slate-400">出勤 ${item.count}回</p>
+                </div>
+              </div>
+              <div class="text-right whitespace-nowrap">
+                <p class="font-bold text-sm text-emerald-700">${formatDuration(item.minutes)}</p>
+                <p class="text-[11px] font-mono text-slate-400">(${decimalHours}h)</p>
+              </div>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+              <div class="${barColor} h-1.5 rounded-full transition-all duration-300" style="width: ${ratio}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // シフト一覧の描画（日付ごとにグループ化）
+    function renderShifts() {
+      const selectedUser = highlightSelect.value;
+      const onlyUpcoming = filterUpcoming.checked;
+
+      const filtered = allShifts.filter(s => !onlyUpcoming || s.date >= todayStr);
+      shiftCountEl.textContent = `${filtered.length}件表示`;
+
+      if (filtered.length === 0) {
+        shiftListEl.innerHTML = `<div class="text-center text-sm text-slate-400 py-10">表示するシフトがありません</div>`;
+        return;
+      }
+
+      // 日付をキーにしてグループ化
+      const grouped = {};
+      filtered.forEach(s => {
+        if (!grouped[s.date]) grouped[s.date] = [];
+        grouped[s.date].push(s);
+      });
+
+      shiftListEl.innerHTML = Object.entries(grouped).map(([date, items]) => {
+        const d = new Date(date + "T00:00:00");
+        const dayOfWeek = weekdays[d.getDay()];
+        const isToday = date === todayStr;
+        const dayColor = d.getDay() === 0 ? "text-rose-600" : d.getDay() === 6 ? "text-blue-600" : "text-slate-700";
+
+        const cardsHtml = items.map(item => {
+          const isMe = selectedUser && item.name === selectedUser;
+          const cardStyle = isMe
+            ? "bg-amber-50 border-amber-400 ring-1 ring-amber-400"
+            : "bg-white border-slate-200";
+
+          return `
+            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border ${cardStyle}">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm ${isMe ? "text-amber-900" : "text-slate-800"}">
+                  ${escapeHtml(item.name)}
+                </span>
+                ${item.role ? `<span class="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">${escapeHtml(item.role)}</span>` : ""}
+              </div>
+              <div class="text-sm font-mono font-medium text-slate-600">
+                ${escapeHtml(item.start)} - ${escapeHtml(item.end)}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2 px-1">
+              <span class="text-sm font-bold ${dayColor}">
+                ${date.replace(/-/g, "/")} (${dayOfWeek})
+              </span>
+              ${isToday ? `<span class="text-[10px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-full">TODAY</span>` : ""}
+              <span class="text-xs text-slate-400 ml-auto">${items.length}人</span>
+            </div>
+            <div class="space-y-1.5">${cardsHtml}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 削除リストの描画
+    function renderDeleteList() {
+      if (allShifts.length === 0) {
+        deleteListEl.innerHTML = `<p class="text-xs text-slate-400">データがありません</p>`;
+        return;
+      }
+      deleteListEl.innerHTML = allShifts.map(s => `
+        <div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
+          <div>
+            <span class="text-xs text-slate-500">${s.date}</span>
+            <span class="font-bold ml-1">${escapeHtml(s.name)}</span>
+            <span class="text-xs text-slate-500 ml-1">(${s.start}-${s.end})</span>
+          </div>
+          <button data-id="${s.id}" class="delete-btn text-xs bg-rose-50 text-rose-600 px-2.5 py-1 rounded hover:bg-rose-100">
+            削除
+          </button>
+        </div>
+      `).join("");
+
+      document.querySelectorAll(".delete-btn").forEach(btn => {
+        btn.addEventListener("click", async (e) => {
+          if (!confirm("このシフトを削除しますか？")) return;
+          await deleteDoc(doc(db, "shifts", e.target.dataset.id));
+        });
+      });
+    }
+
+    // シフト追加処理
+    document.getElementById("add-shift-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const date = document.getElementById("input-date").value;
+      const name = document.getElementById("input-name").value.trim();
+      const role = document.getElementById("input-role").value.trim();
+      const start = document.getElementById("input-start").value;
+      const end = document.getElementById("input-end").value;
+
+      await addDoc(shiftsCol, { date, name, role, start, end });
+      document.getElementById("input-name").value = "";
+      alert("登録しました");
+    });
+
+    // イベントリスナー
+    highlightSelect.addEventListener("change", renderShifts);
+    filterUpcoming.addEventListener("change", renderShifts);
+    rankMonthSelect.addEventListener("change", renderRanking);
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return str.replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+  </script>
+</body>
+</html>
