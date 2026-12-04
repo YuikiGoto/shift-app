@@ -204,7 +204,7 @@ const firebaseConfig = {
     function updateUserFilterOptions() {
       const currentVal = highlightSelect.value;
       const names = [...new Set(allShifts.map(s => s.name))].sort();
-      highlightSelect.innerHTML = `<option value="">すべて通常表示</option>` +
+      highlightSelect.innerHTML = `<option value="">すべて表示</option>` +
         names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
       highlightSelect.value = currentVal;
     }
