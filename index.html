@@ -31,7 +31,7 @@
     <!-- ==================== 1. シフト確認ビュー ==================== -->
     <section id="view-section">
       <!-- フィルターエリア -->
-      <div class="bg-white rounded-xl p-3 shadow-sm mb-4 space-y-3">
+      <div class="bg-white rounded-xl p-3 shadow-sm mb-3 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <label for="highlight-user" class="text-xs font-bold text-slate-500 whitespace-nowrap">
             名前で検索:
@@ -48,6 +48,42 @@
           </label>
           <span id="shift-count" class="text-slate-400">読み込み中...</span>
         </div>
+      </div>
+
+      <!-- ミニ連絡ボード（掲示板） -->
+      <div class="bg-white rounded-xl p-3 shadow-sm mb-4 space-y-2.5 border border-slate-200/80">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-600 flex items-center gap-1">
+            <span>💬</span>
+            <span>連絡ボード</span>
+          </span>
+          <span id="comment-count" class="text-[11px] text-slate-400">0件</span>
+        </div>
+
+        <!-- コメント一覧（高さ制限付きスクロール） -->
+        <div id="comment-list" class="max-h-36 overflow-y-auto space-y-1.5 pr-0.5 text-xs">
+          <p class="text-slate-400 text-[11px] py-1">連絡事項はまだありません</p>
+        </div>
+
+        <!-- スマホ向けコンパクト投稿フォーム -->
+        <form id="comment-form" class="pt-2 border-t border-slate-100 space-y-1.5">
+          <div class="flex gap-1.5">
+            <select id="comment-user-select"
+              class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50 text-slate-700 max-w-[130px] truncate">
+              <option value="__custom__">名前を手入力...</option>
+            </select>
+            <input type="text" id="comment-user-custom" placeholder="自分の名前"
+              class="flex-1 min-w-0 text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+          </div>
+          <div class="flex gap-1.5">
+            <input type="text" id="comment-text" placeholder="交代募集や連絡を入力..." maxlength="100" required
+              class="flex-1 min-w-0 text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            <button type="submit"
+              class="bg-emerald-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-emerald-700 active:bg-emerald-800 whitespace-nowrap transition">
+              送信
+            </button>
+          </div>
+        </form>
       </div>
 
       <!-- 日付ごとのシフト一覧 -->
@@ -149,7 +185,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
     import {
-      getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy
+      getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy, limit
     } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -168,8 +204,10 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     const shiftsCol = collection(db, "shifts");
+    const commentsCol = collection(db, "comments");
 
     let allShifts = [];
+    let allComments = [];
     const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
 
     // DOM要素
@@ -188,6 +226,19 @@
     const filterUpcoming = document.getElementById("filter-upcoming");
     const shiftCountEl = document.getElementById("shift-count");
     const rankMonthSelect = document.getElementById("rank-month");
+
+    // 掲示板DOM要素
+    const commentListEl = document.getElementById("comment-list");
+    const commentCountEl = document.getElementById("comment-count");
+    const commentUserSelect = document.getElementById("comment-user-select");
+    const commentUserCustom = document.getElementById("comment-user-custom");
+    const commentTextInput = document.getElementById("comment-text");
+
+    // 前回使った投稿者名を復元
+    const savedCommentUser = localStorage.getItem("shift_board_user") || "";
+    if (savedCommentUser) {
+      commentUserCustom.value = savedCommentUser;
+    }
 
     // 初期日付を今日に設定
     const todayStr = new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD形式
@@ -227,7 +278,7 @@
       }
     });
 
-    // Firestoreからリアルタイムでデータ取得
+    // Firestoreからシフトデータをリアルタイム取得
     const q = query(shiftsCol, orderBy("date", "asc"), orderBy("start", "asc"));
     onSnapshot(q, (snapshot) => {
       allShifts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -238,21 +289,120 @@
       renderDeleteList();
     });
 
-    // スタッフ名プルダウンの更新
+    // Firestoreから掲示板コメントを最新30件リアルタイム取得
+    const commentsQuery = query(commentsCol, orderBy("createdAt", "desc"), limit(30));
+    onSnapshot(commentsQuery, (snapshot) => {
+      allComments = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderComments();
+    });
+
+    // スタッフ名プルダウンの更新（検索用＆掲示板投稿用）
     function updateUserFilterOptions() {
       const currentVal = highlightSelect.value;
       const names = [...new Set(allShifts.map(s => s.name))].sort();
+
       highlightSelect.innerHTML = `<option value="">すべて表示</option>` +
         names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
       highlightSelect.value = currentVal;
+
+      // 掲示板の投稿者プルダウンも更新
+      const prevSelect = commentUserSelect.value;
+      commentUserSelect.innerHTML =
+        names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("") +
+        `<option value="__custom__">名前を手入力...</option>`;
+
+      if (savedCommentUser && names.includes(savedCommentUser)) {
+        commentUserSelect.value = savedCommentUser;
+        commentUserCustom.classList.add("hidden");
+      } else if (prevSelect && prevSelect !== "__custom__" && names.includes(prevSelect)) {
+        commentUserSelect.value = prevSelect;
+        commentUserCustom.classList.add("hidden");
+      } else {
+        commentUserSelect.value = "__custom__";
+        commentUserCustom.classList.remove("hidden");
+      }
     }
+
+    // 掲示板の名前プルダウン切り替え
+    commentUserSelect.addEventListener("change", () => {
+      if (commentUserSelect.value === "__custom__") {
+        commentUserCustom.classList.remove("hidden");
+        commentUserCustom.focus();
+      } else {
+        commentUserCustom.classList.add("hidden");
+        localStorage.setItem("shift_board_user", commentUserSelect.value);
+      }
+    });
+
+    // 掲示板の描画
+    function renderComments() {
+      commentCountEl.textContent = `${allComments.length}件`;
+
+      if (allComments.length === 0) {
+        commentListEl.innerHTML = `<p class="text-slate-400 text-[11px] py-1">連絡事項はまだありません</p>`;
+        return;
+      }
+
+      commentListEl.innerHTML = allComments.map(c => {
+        const d = new Date(c.createdAt || Date.now());
+        const timeLabel = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+        return `
+          <div class="bg-slate-50 rounded-lg px-2.5 py-1.5 flex items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="font-bold text-[11px] text-emerald-700 truncate">${escapeHtml(c.name)}</span>
+                <span class="text-[10px] text-slate-400 whitespace-nowrap">${timeLabel}</span>
+              </div>
+              <p class="text-xs text-slate-700 break-words leading-snug mt-0.5">${escapeHtml(c.text)}</p>
+            </div>
+            <button data-cid="${c.id}" title="削除"
+              class="del-comment-btn text-slate-300 hover:text-rose-500 text-xs px-1 leading-none shrink-0">
+              ×
+            </button>
+          </div>
+        `;
+      }).join("");
+
+      document.querySelectorAll(".del-comment-btn").forEach(btn => {
+        btn.addEventListener("click", async (e) => {
+          if (!confirm("このコメントを削除しますか？")) return;
+          await deleteDoc(doc(db, "comments", e.target.dataset.cid));
+        });
+      });
+    }
+
+    // 掲示板へのコメント投稿処理
+    document.getElementById("comment-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = commentUserSelect.value === "__custom__"
+        ? commentUserCustom.value.trim()
+        : commentUserSelect.value;
+      const text = commentTextInput.value.trim();
+
+      if (!name) {
+        alert("名前を入力してください");
+        commentUserCustom.focus();
+        return;
+      }
+      if (!text) return;
+
+      localStorage.setItem("shift_board_user", name);
+      commentTextInput.value = "";
+
+      await addDoc(commentsCol, {
+        name,
+        text,
+        createdAt: Date.now()
+      });
+    });
 
     // 順位用「月」プルダウンの更新
     function updateMonthFilterOptions() {
       const prevVal = rankMonthSelect.value;
       const monthsSet = new Set(allShifts.map(s => s.date.slice(0, 7)));
-      monthsSet.add(currentMonthStr); // 今月を常に選択肢に含める
-      const months = [...monthsSet].sort().reverse(); // 新しい月が上
+      monthsSet.add(currentMonthStr);
+      const months = [...monthsSet].sort().reverse();
 
       rankMonthSelect.innerHTML = months.map(m => {
         const [y, mo] = m.split("-");
@@ -266,7 +416,7 @@
       }
     }
 
-    // 勤務時間（分）の計算（日跨ぎシフトにも対応）
+    // 勤務時間（分）の計算
     function calcMinutes(startStr, endStr) {
       if (!startStr || !endStr) return 0;
       const [sh, sm] = startStr.split(":").map(Number);
@@ -274,7 +424,7 @@
       if (isNaN(sh) || isNaN(sm) || isNaN(eh) || isNaN(em)) return 0;
 
       let diff = (eh * 60 + em) - (sh * 60 + sm);
-      if (diff < 0) diff += 24 * 60; // 22:00〜02:00のような日跨ぎに対応
+      if (diff < 0) diff += 24 * 60;
       return diff;
     }
 
@@ -291,7 +441,6 @@
       const targetMonth = rankMonthSelect.value || currentMonthStr;
       const monthShifts = allShifts.filter(s => s.date.startsWith(targetMonth));
 
-      // スタッフごとに集計
       const statsMap = {};
 
       monthShifts.forEach(s => {
@@ -309,7 +458,6 @@
         return a.name.localeCompare(b.name, "ja");
       });
 
-      // サマリー更新
       document.getElementById("summary-members").textContent = `${ranking.length} 人`;
 
       if (ranking.length === 0) {
@@ -325,7 +473,6 @@
           currentRank = index + 1;
         }
 
-        // 順位ごとのバッジ・カード装飾
         let badgeHtml = `<span class="w-7 h-7 rounded-full bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center">${currentRank}</span>`;
         let cardBorder = "bg-white border-slate-200";
         let barColor = "bg-emerald-500";
@@ -370,7 +517,7 @@
       }).join("");
     }
 
-    // シフト一覧の描画（日付ごとにグループ化）
+    // シフト一覧の描画
     function renderShifts() {
       const selectedUser = highlightSelect.value;
       const onlyUpcoming = filterUpcoming.checked;
@@ -383,7 +530,6 @@
         return;
       }
 
-      // 日付をキーにしてグループ化
       const grouped = {};
       filtered.forEach(s => {
         if (!grouped[s.date]) grouped[s.date] = [];
