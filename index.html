@@ -104,7 +104,7 @@
 
         <div id="rank-summary" class="pt-2 border-t border-slate-100 flex justify-center">
           <div class="w-full bg-slate-50 rounded-lg py-2 px-2 text-center">
-            <p class="text-[11px] text-slate-400">稼働人数</p>
+            <p class="text-[11px] text-slate-400">稼働メンバー</p>
             <p id="summary-members" class="text-sm font-bold text-slate-700">- 人</p>
           </div>
         </div>
@@ -123,10 +123,11 @@
       <div class="space-y-2.5">
         <div class="flex items-center justify-between px-1">
           <h2 class="text-xs font-bold text-slate-600">🤝 シフト被り時間 トップ3</h2>
-          <span class="text-[11px] text-slate-400">重複時間</span>
+          <span class="text-[11px] text-slate-400">同日重複時間</span>
         </div>
         <div id="pair-top-list" class="space-y-2.5"></div>
       </div>
+    </section>
 
     <!-- ==================== 3. シフト登録・編集ビュー ==================== -->
     <section id="edit-section" class="hidden space-y-4">
@@ -235,7 +236,6 @@
     const shiftListEl = document.getElementById("shift-list");
     const rankListEl = document.getElementById("rank-list");
     const pairTopListEl = document.getElementById("pair-top-list");
-    const pairWorstListEl = document.getElementById("pair-worst-list");
     const deleteListEl = document.getElementById("delete-list");
 
     const highlightSelect = document.getElementById("highlight-user");
@@ -471,7 +471,7 @@
     }
 
     // ランキングカード共通HTML生成関数
-    function buildRankCardsHtml(items, topMinutes, useMedal) {
+    function buildRankCardsHtml(items, topMinutes) {
       let currentRank = 1;
 
       return items.map((item, index) => {
@@ -483,24 +483,18 @@
         let cardBorder = "bg-white border-slate-200";
         let barColor = "bg-emerald-500";
 
-        if (useMedal) {
-          if (currentRank === 1) {
-            badgeHtml = `<span class="w-7 h-7 rounded-full bg-amber-100 text-amber-700 font-bold text-sm flex items-center justify-center shrink-0">🥇</span>`;
-            cardBorder = "bg-amber-50/40 border-amber-300";
-            barColor = "bg-amber-400";
-          } else if (currentRank === 2) {
-            badgeHtml = `<span class="w-7 h-7 rounded-full bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center shrink-0">🥈</span>`;
-            cardBorder = "bg-white border-slate-300";
-            barColor = "bg-slate-400";
-          } else if (currentRank === 3) {
-            badgeHtml = `<span class="w-7 h-7 rounded-full bg-orange-100 text-orange-700 font-bold text-sm flex items-center justify-center shrink-0">🥉</span>`;
-            cardBorder = "bg-white border-orange-200";
-            barColor = "bg-orange-400";
-          }
-        } else {
-          // ワースト3用スタイル
-          badgeHtml = `<span class="w-7 h-7 rounded-full bg-sky-100 text-sky-700 font-bold text-xs flex items-center justify-center shrink-0">${currentRank}</span>`;
-          barColor = "bg-sky-400";
+        if (currentRank === 1) {
+          badgeHtml = `<span class="w-7 h-7 rounded-full bg-amber-100 text-amber-700 font-bold text-sm flex items-center justify-center shrink-0">🥇</span>`;
+          cardBorder = "bg-amber-50/40 border-amber-300";
+          barColor = "bg-amber-400";
+        } else if (currentRank === 2) {
+          badgeHtml = `<span class="w-7 h-7 rounded-full bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center shrink-0">🥈</span>`;
+          cardBorder = "bg-white border-slate-300";
+          barColor = "bg-slate-400";
+        } else if (currentRank === 3) {
+          badgeHtml = `<span class="w-7 h-7 rounded-full bg-orange-100 text-orange-700 font-bold text-sm flex items-center justify-center shrink-0">🥉</span>`;
+          cardBorder = "bg-white border-orange-200";
+          barColor = "bg-orange-400";
         }
 
         const ratio = topMinutes > 0 ? Math.round((item.minutes / topMinutes) * 100) : 0;
@@ -529,7 +523,7 @@
       }).join("");
     }
 
-    // 順位の描画（総勤務時間トップ5 ＋ シフト被りトップ3・ワースト3）
+    // 順位の描画（総勤務時間トップ5 ＋ シフト被りトップ3）
     function renderRanking() {
       const targetMonth = rankMonthSelect.value || currentMonthStr;
       const monthShifts = allShifts.filter(s => s.date.startsWith(targetMonth));
@@ -545,7 +539,7 @@
         statsMap[s.name].count += 1;
       });
 
-      const activeNames = Object.keys(statsMap).sort((a, b) => a.localeCompare(b, "ja"));
+      const activeNames = Object.keys(statsMap);
       document.getElementById("summary-members").textContent = `${activeNames.length} 人`;
 
       const rankingTop5 = Object.values(statsMap)
@@ -565,18 +559,10 @@
         rankListEl.innerHTML = `<div class="text-center text-sm text-slate-400 py-8 bg-white rounded-xl border border-slate-200">この月のシフトデータがありません</div>`;
       } else {
         const topWorkMinutes = rankingTop5[0].minutes || 1;
-        rankListEl.innerHTML = buildRankCardsHtml(rankingTop5, topWorkMinutes, true);
+        rankListEl.innerHTML = buildRankCardsHtml(rankingTop5, topWorkMinutes);
       }
 
-      // 2. 同日のシフト被り時間をペアごとに集計
-      if (activeNames.length < 2) {
-        const emptyMsg = `<div class="text-center text-xs text-slate-400 py-8 bg-white rounded-xl border border-slate-200">2人以上のシフトが登録されると表示されます</div>`;
-        pairTopListEl.innerHTML = emptyMsg;
-        pairWorstListEl.innerHTML = emptyMsg;
-        return;
-      }
-
-      // 日付ごとにグループ化して同日の重なり時間を計算
+      // 2. 同日のシフト被り時間をペアごとに集計（トップ3）
       const shiftsByDate = {};
       monthShifts.forEach(s => {
         if (!shiftsByDate[s.date]) shiftsByDate[s.date] = [];
@@ -605,51 +591,25 @@
         }
       });
 
-      // その月の稼働メンバー全員の全ペア組み合わせを生成（被り0分のペアも含める）
-      const allPairs = [];
-      for (let i = 0; i < activeNames.length; i++) {
-        for (let j = i + 1; j < activeNames.length; j++) {
-          const n1 = activeNames[i];
-          const n2 = activeNames[j];
-          const key = `${n1}|||${n2}`;
-          const data = pairMap[key] || { name1: n1, name2: n2, minutes: 0, count: 0 };
-          allPairs.push({
-            label: `${data.name1} & ${data.name2}ペア`,
-            subLabel: `同日被り ${data.count}回`,
-            minutes: data.minutes,
-            count: data.count
-          });
-        }
-      }
-
-      // 被りトップ3（被り時間が多い順）
-      const pairTop3 = [...allPairs]
-        .filter(p => p.minutes > 0)
+      const pairTop3 = Object.values(pairMap)
         .sort((a, b) => {
           if (b.minutes !== a.minutes) return b.minutes - a.minutes;
           if (b.count !== a.count) return b.count - a.count;
-          return a.label.localeCompare(b.label, "ja");
+          return `${a.name1}${a.name2}`.localeCompare(`${b.name1}${b.name2}`, "ja");
         })
-        .slice(0, 3);
-
-      const maxPairMinutes = pairTop3.length > 0 ? pairTop3[0].minutes : 1;
+        .slice(0, 3)
+        .map(p => ({
+          label: `${p.name1} & ${p.name2}ペア`,
+          subLabel: `同日被り ${p.count}回`,
+          minutes: p.minutes
+        }));
 
       if (pairTop3.length === 0) {
         pairTopListEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-8 bg-white rounded-xl border border-slate-200">この月は時間が被っているペアがいません</div>`;
       } else {
-        pairTopListEl.innerHTML = buildRankCardsHtml(pairTop3, maxPairMinutes, true);
+        const maxPairMinutes = pairTop3[0].minutes || 1;
+        pairTopListEl.innerHTML = buildRankCardsHtml(pairTop3, maxPairMinutes);
       }
-
-      // 被りワースト3（被り時間が少ない順・0時間含む）
-      const pairWorst3 = [...allPairs]
-        .sort((a, b) => {
-          if (a.minutes !== b.minutes) return a.minutes - b.minutes;
-          if (a.count !== b.count) return a.count - b.count;
-          return a.label.localeCompare(b.label, "ja");
-        })
-        .slice(0, 3);
-
-      pairWorstListEl.innerHTML = buildRankCardsHtml(pairWorst3, maxPairMinutes, false);
     }
 
     // シフト一覧の描画
