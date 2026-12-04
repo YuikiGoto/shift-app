@@ -17,7 +17,7 @@
           確認
         </button>
         <button id="tab-rank" class="px-2.5 py-1.5 rounded-md text-emerald-100 hover:text-white transition whitespace-nowrap">
-          ランキング
+          順位
         </button>
         <button id="tab-edit" class="px-2.5 py-1.5 rounded-md text-emerald-100 hover:text-white transition whitespace-nowrap">
           登録・編集
@@ -54,7 +54,7 @@
       <div id="shift-list" class="space-y-4"></div>
     </section>
 
-    <!-- ==================== 2. ランキングビュー ==================== -->
+    <!-- ==================== 2. 順位ビュー ==================== -->
     <section id="rank-section" class="hidden space-y-4">
       <!-- 月選択・サマリー -->
       <div class="bg-white rounded-xl p-4 shadow-sm space-y-3">
@@ -66,19 +66,15 @@
           </select>
         </div>
 
-        <div id="rank-summary" class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-center">
-          <div class="bg-slate-50 rounded-lg py-2 px-2">
+        <div id="rank-summary" class="pt-2 border-t border-slate-100 flex justify-center">
+          <div class="w-full bg-slate-50 rounded-lg py-2 px-2 text-center">
             <p class="text-[11px] text-slate-400">稼働メンバー</p>
             <p id="summary-members" class="text-sm font-bold text-slate-700">- 人</p>
-          </div>
-          <div class="bg-slate-50 rounded-lg py-2 px-2">
-            <p class="text-[11px] text-slate-400">月間総シフト時間</p>
-            <p id="summary-hours" class="text-sm font-bold text-emerald-700">- 時間</p>
           </div>
         </div>
       </div>
 
-      <!-- ランキング一覧 -->
+      <!-- 順位一覧 -->
       <div id="rank-list" class="space-y-2.5"></div>
     </section>
 
@@ -156,8 +152,6 @@
       getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy
     } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-    // Your web app's Firebase configuration
-    // For Firebase JS SDK v7.20.0 and later, measurementId is optional
     const firebaseConfig = {
       apiKey: "AIzaSyDm5SP9AkblLGoFX7X26i3-Mdd8X9z-Oss",
       authDomain: "kokubunji-shift-friend.firebaseapp.com",
@@ -168,7 +162,7 @@
       measurementId: "G-W544F5XG62"
     };
 
-    // 編集画面の簡易パスコード（必要に応じて変更）
+    // 編集画面の簡易パスコード
     const ADMIN_PASSCODE = "0518";
 
     const app = initializeApp(firebaseConfig);
@@ -253,7 +247,7 @@
       highlightSelect.value = currentVal;
     }
 
-    // ランキング用「月」プルダウンの更新
+    // 順位用「月」プルダウンの更新
     function updateMonthFilterOptions() {
       const prevVal = rankMonthSelect.value;
       const monthsSet = new Set(allShifts.map(s => s.date.slice(0, 7)));
@@ -292,18 +286,16 @@
       return `${hours}時間${mins}分`;
     }
 
-    // ランキングの描画
+    // 順位の描画
     function renderRanking() {
       const targetMonth = rankMonthSelect.value || currentMonthStr;
       const monthShifts = allShifts.filter(s => s.date.startsWith(targetMonth));
 
       // スタッフごとに集計
       const statsMap = {};
-      let totalAllMinutes = 0;
 
       monthShifts.forEach(s => {
         const mins = calcMinutes(s.start, s.end);
-        totalAllMinutes += mins;
         if (!statsMap[s.name]) {
           statsMap[s.name] = { name: s.name, minutes: 0, count: 0 };
         }
@@ -319,7 +311,6 @@
 
       // サマリー更新
       document.getElementById("summary-members").textContent = `${ranking.length} 人`;
-      document.getElementById("summary-hours").textContent = formatDuration(totalAllMinutes);
 
       if (ranking.length === 0) {
         rankListEl.innerHTML = `<div class="text-center text-sm text-slate-400 py-10">この月のシフトデータがありません</div>`;
