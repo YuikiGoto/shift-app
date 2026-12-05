@@ -125,7 +125,7 @@
       <div class="space-y-2.5">
         <div class="flex items-center justify-between px-1">
           <h2 class="text-xs font-bold text-slate-600">🏅 今月の称号</h2>
-          <span class="text-[11px] text-slate-400">シフト傾向から自動判定</span>
+          <span class="text-[11px] text-slate-400">シフトから算出</span>
         </div>
         <div id="title-list" class="space-y-2.5"></div>
       </div>
@@ -674,32 +674,32 @@
           title: "連勤ファイター",
           holder: streakWinner ? streakWinner.name : "該当なし",
           desc: streakWinner
-            ? `対象月で最も連続出勤日数が長いスタッフ（最大${streakWinner.maxStreak}連勤）`
-            : "対象月で最も連続出勤日数が長いスタッフ"
+            ? `対象月で最も連続出勤日数が人（${streakWinner.maxStreak}連勤）`
+            : "対象月で最も連続出勤日数が人"
         },
         {
           emoji: "🌙",
           title: "ラストの守護神",
           holder: lateWinner ? lateWinner.name : "該当なし",
           desc: lateWinner
-            ? `22時以降までの遅番シフトに最も多く入ったスタッフ（${lateWinner.lateCount}回）`
-            : "22時以降までの遅番シフトに最も多く入ったスタッフ"
+            ? `ラストに最も多く入った人（${lateWinner.lateCount}回）`
+            : "ラストに最も多く入った人"
         },
         {
           emoji: "⚡",
           title: "ロングシフト職人",
           holder: longWinner ? longWinner.name : "該当なし",
           desc: longWinner
-            ? `1回の出勤あたりの平均勤務時間が最も長いスタッフ（平均${formatDuration(Math.round(longWinner.totalMinutes / longWinner.count))}）`
-            : "1回の出勤あたりの平均勤務時間が最も長いスタッフ"
+            ? `1回の出勤あたりの平均勤務時間が最も長い人（平均${formatDuration(Math.round(longWinner.totalMinutes / longWinner.count))}）`
+            : "1回の出勤あたりの平均勤務時間が最も長い人"
         },
         {
           emoji: "🛡️",
           title: "週末の要",
           holder: weekendWinner ? weekendWinner.name : "該当なし",
           desc: weekendWinner
-            ? `土曜・日曜の合計勤務時間が最も長いスタッフ（週末${formatDuration(weekendWinner.weekendMinutes)}）`
-            : "土曜・日曜の合計勤務時間が最も長いスタッフ"
+            ? `土曜・日曜の合計勤務時間が最も長い人（合計${formatDuration(weekendWinner.weekendMinutes)}）`
+            : "土曜・日曜の合計勤務時間が最も長い人"
         }
       ];
 
