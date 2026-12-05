@@ -120,6 +120,15 @@
         </div>
         <div id="pair-top-list" class="space-y-2.5"></div>
       </div>
+
+      <!-- 称号一覧 -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-bold text-slate-600">🏅 今月の称号</h2>
+          <span class="text-[11px] text-slate-400">シフト傾向から自動判定</span>
+        </div>
+        <div id="title-list" class="space-y-2.5"></div>
+      </div>
     </section>
 
     <!-- ==================== 3. シフト登録・編集ビュー ==================== -->
@@ -231,6 +240,7 @@
     const shiftListEl = document.getElementById("shift-list");
     const rankListEl = document.getElementById("rank-list");
     const pairTopListEl = document.getElementById("pair-top-list");
+    const titleListEl = document.getElementById("title-list");
     const deleteListEl = document.getElementById("delete-list");
 
     const highlightSelect = document.getElementById("highlight-user");
@@ -560,7 +570,159 @@
       }).join("");
     }
 
-    // 順位の描画（総勤務時間トップ5 ＋ シフト被りトップ5）
+    // 4つの称号の判定・描画
+    function renderTitles(monthShifts, statsMap) {
+      const detailMap = {};
+      Object.values(statsMap).forEach(st => {
+        detailMap[st.name] = {
+          name: st.name,
+          totalMinutes: st.minutes,
+          count: st.count,
+          dates: new Set(),
+          lateCount: 0,
+          lateMinutes: 0,
+          weekendMinutes: 0,
+          weekendCount: 0
+        };
+      });
+
+      monthShifts.forEach(s => {
+        const d = detailMap[s.name];
+        if (!d) return;
+        d.dates.add(s.date);
+
+        const range = toRangeMinutes(s.start, s.end);
+        const mins = range ? (range.end - range.start) : 0;
+
+        // 22時（1320分）以降の勤務
+        if (range && range.end > 22 * 60) {
+          d.lateCount += 1;
+          d.lateMinutes += (range.end - 22 * 60);
+        }
+
+        // 土日（0:日曜, 6:土曜）の勤務
+        const dayOfWeek = new Date(s.date + "T00:00:00").getDay();
+        if (dayOfWeek === 0 || dayOfWeek === 6) {
+          d.weekendMinutes += mins;
+          d.weekendCount += 1;
+        }
+      });
+
+      const members = Object.values(detailMap);
+
+      // 最大連勤日数を計算
+      members.forEach(m => {
+        const sortedDates = [...m.dates].sort();
+        let maxStreak = sortedDates.length > 0 ? 1 : 0;
+        let currentStreak = maxStreak;
+
+        for (let i = 1; i < sortedDates.length; i++) {
+          const prevTime = new Date(sortedDates[i - 1] + "T00:00:00").getTime();
+          const currTime = new Date(sortedDates[i] + "T00:00:00").getTime();
+          const diffDays = Math.round((currTime - prevTime) / (1000 * 60 * 60 * 24));
+          if (diffDays === 1) {
+            currentStreak += 1;
+            if (currentStreak > maxStreak) maxStreak = currentStreak;
+          } else {
+            currentStreak = 1;
+          }
+        }
+        m.maxStreak = maxStreak;
+      });
+
+      // 1. 連勤ファイター（2連勤以上の中で最大）
+      const streakWinner = [...members]
+        .filter(m => m.maxStreak >= 2)
+        .sort((a, b) => {
+          if (b.maxStreak !== a.maxStreak) return b.maxStreak - a.maxStreak;
+          if (b.totalMinutes !== a.totalMinutes) return b.totalMinutes - a.totalMinutes;
+          return a.name.localeCompare(b.name, "ja");
+        })[0];
+
+      // 2. ラストの守護神（22時以降終了の回数が最多）
+      const lateWinner = [...members]
+        .filter(m => m.lateCount > 0)
+        .sort((a, b) => {
+          if (b.lateCount !== a.lateCount) return b.lateCount - a.lateCount;
+          if (b.lateMinutes !== a.lateMinutes) return b.lateMinutes - a.lateMinutes;
+          return a.name.localeCompare(b.name, "ja");
+        })[0];
+
+      // 3. ロングシフト職人（1回あたりの平均勤務時間が最長）
+      const longWinner = [...members]
+        .filter(m => m.count > 0)
+        .sort((a, b) => {
+          const avgA = a.totalMinutes / a.count;
+          const avgB = b.totalMinutes / b.count;
+          if (avgB !== avgA) return avgB - avgA;
+          if (b.totalMinutes !== a.totalMinutes) return b.totalMinutes - a.totalMinutes;
+          return a.name.localeCompare(b.name, "ja");
+        })[0];
+
+      // 4. 週末の要（土日の合計勤務時間が最長）
+      const weekendWinner = [...members]
+        .filter(m => m.weekendMinutes > 0)
+        .sort((a, b) => {
+          if (b.weekendMinutes !== a.weekendMinutes) return b.weekendMinutes - a.weekendMinutes;
+          if (b.weekendCount !== a.weekendCount) return b.weekendCount - a.weekendCount;
+          return a.name.localeCompare(b.name, "ja");
+        })[0];
+
+      const titles = [
+        {
+          emoji: "🔥",
+          title: "連勤ファイター",
+          holder: streakWinner ? streakWinner.name : "該当なし",
+          desc: streakWinner
+            ? `対象月で最も連続出勤日数が長いスタッフ（最大${streakWinner.maxStreak}連勤）`
+            : "対象月で最も連続出勤日数が長いスタッフ"
+        },
+        {
+          emoji: "🌙",
+          title: "ラストの守護神",
+          holder: lateWinner ? lateWinner.name : "該当なし",
+          desc: lateWinner
+            ? `22時以降までの遅番シフトに最も多く入ったスタッフ（${lateWinner.lateCount}回）`
+            : "22時以降までの遅番シフトに最も多く入ったスタッフ"
+        },
+        {
+          emoji: "⚡",
+          title: "ロングシフト職人",
+          holder: longWinner ? longWinner.name : "該当なし",
+          desc: longWinner
+            ? `1回の出勤あたりの平均勤務時間が最も長いスタッフ（平均${formatDuration(Math.round(longWinner.totalMinutes / longWinner.count))}）`
+            : "1回の出勤あたりの平均勤務時間が最も長いスタッフ"
+        },
+        {
+          emoji: "🛡️",
+          title: "週末の要",
+          holder: weekendWinner ? weekendWinner.name : "該当なし",
+          desc: weekendWinner
+            ? `土曜・日曜の合計勤務時間が最も長いスタッフ（週末${formatDuration(weekendWinner.weekendMinutes)}）`
+            : "土曜・日曜の合計勤務時間が最も長いスタッフ"
+        }
+      ];
+
+      titleListEl.innerHTML = titles.map(t => {
+        const isNone = t.holder === "該当なし";
+        const holderStyle = isNone ? "text-slate-400 font-normal text-xs" : "text-emerald-700 font-bold text-sm";
+
+        return `
+          <div class="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-base shrink-0">${t.emoji}</span>
+                <span class="font-bold text-sm text-slate-800 truncate">${escapeHtml(t.title)}</span>
+              </div>
+              <span class="${holderStyle} whitespace-nowrap">${escapeHtml(t.holder)}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">${escapeHtml(t.desc)}</p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 順位の描画（総勤務時間トップ5 ＋ シフト被りトップ5 ＋ 称号）
     function renderRanking() {
       const targetMonth = rankMonthSelect.value || currentMonthStr;
       const monthShifts = allShifts.filter(s => s.date.startsWith(targetMonth));
@@ -644,6 +806,9 @@
         const maxPairMinutes = pairTop5[0].minutes || 1;
         pairTopListEl.innerHTML = buildRankCardsHtml(pairTop5, maxPairMinutes);
       }
+
+      // 3. 称号の描画
+      renderTitles(monthShifts, statsMap);
     }
 
     // シフト一覧の描画
