@@ -92,21 +92,14 @@
 
     <!-- ==================== 2. 順位ビュー ==================== -->
     <section id="rank-section" class="hidden space-y-5">
-      <!-- 月選択・サマリー -->
-      <div class="bg-white rounded-xl p-4 shadow-sm space-y-3">
+      <!-- 月選択 -->
+      <div class="bg-white rounded-xl p-4 shadow-sm">
         <div class="flex items-center justify-between gap-2">
           <label for="rank-month" class="text-xs font-bold text-slate-500 whitespace-nowrap">
             対象月を選択:
           </label>
           <select id="rank-month" class="w-full text-sm font-bold text-slate-700 border border-slate-300 rounded-lg px-3 py-1.5 bg-slate-50">
           </select>
-        </div>
-
-        <div id="rank-summary" class="pt-2 border-t border-slate-100 flex justify-center">
-          <div class="w-full bg-slate-50 rounded-lg py-2 px-2 text-center">
-            <p class="text-[11px] text-slate-400">稼働人数</p>
-            <p id="summary-members" class="text-sm font-bold text-slate-700">- 人</p>
-          </div>
         </div>
       </div>
 
@@ -582,9 +575,6 @@
         statsMap[s.name].minutes += mins;
         statsMap[s.name].count += 1;
       });
-
-      const activeNames = Object.keys(statsMap);
-      document.getElementById("summary-members").textContent = `${activeNames.length} 人`;
 
       const rankingTop5 = Object.values(statsMap)
         .sort((a, b) => {
