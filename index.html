@@ -146,6 +146,49 @@
         </div>
       </div>
 
+      <!-- 飲み会・遊び 出欠アンケート -->
+      <div class="bg-white rounded-xl p-4 shadow-sm space-y-4">
+        <h2 class="text-sm font-bold text-slate-700 border-b pb-2">🍻 飲み会・遊びアンケート</h2>
+
+        <!-- 候補日・イベント作成フォーム -->
+        <form id="add-poll-form" class="space-y-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">飲み会・遊びの名前</label>
+            <input type="text" id="poll-title" placeholder="例: 忘年会・ボーリング" maxlength="40" required
+              class="block w-full min-w-0 h-[38px] bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">候補日</label>
+            <input type="date" id="poll-date" required
+              class="block w-full min-w-0 max-w-full h-[38px] appearance-none bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+
+          <button type="submit"
+            class="w-full bg-emerald-600 text-white font-bold text-xs py-2.5 rounded-lg hover:bg-emerald-700 transition">
+            候補日を追加する
+          </button>
+        </form>
+
+        <!-- 回答者の名前選択 -->
+        <div class="pt-3 border-t border-slate-100 space-y-2">
+          <label class="block text-xs font-bold text-slate-500">回答する自分の名前</label>
+          <div class="flex gap-1.5">
+            <select id="poll-user-select"
+              class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-50 text-slate-700 max-w-[140px] truncate">
+              <option value="__custom__">名前を手入力...</option>
+            </select>
+            <input type="text" id="poll-user-custom" placeholder="自分の名前を入力"
+              class="flex-1 min-w-0 text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+          </div>
+        </div>
+
+        <!-- アンケート一覧 -->
+        <div id="poll-list" class="space-y-3 pt-1">
+          <p class="text-xs text-slate-400 text-center py-2">募集中のアンケートはありません</p>
+        </div>
+      </div>
+
       <!-- 登録フォーム（ロック解除後に表示） -->
       <div id="editor-box" class="hidden space-y-4">
         <form id="add-shift-form" class="bg-white rounded-xl p-4 shadow-sm space-y-3">
@@ -222,9 +265,11 @@
     const db = getFirestore(app);
     const shiftsCol = collection(db, "shifts");
     const commentsCol = collection(db, "comments");
+    const pollsCol = collection(db, "polls");
 
     let allShifts = [];
     let allComments = [];
+    let allPolls = [];
     const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
     const reactionEmojis = ["👍", "❤️", "🙏", "😂"];
     let myReactions = JSON.parse(localStorage.getItem("shift_board_reactions") || "{}");
@@ -255,16 +300,23 @@
     const commentUserCustom = document.getElementById("comment-user-custom");
     const commentTextInput = document.getElementById("comment-text");
 
+    // アンケートDOM要素
+    const pollListEl = document.getElementById("poll-list");
+    const pollUserSelect = document.getElementById("poll-user-select");
+    const pollUserCustom = document.getElementById("poll-user-custom");
+
     // 前回使った投稿者名を復元
     const savedCommentUser = localStorage.getItem("shift_board_user") || "";
     if (savedCommentUser) {
       commentUserCustom.value = savedCommentUser;
+      pollUserCustom.value = savedCommentUser;
     }
 
     // 初期日付を今日に設定
     const todayStr = new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD形式
     const currentMonthStr = todayStr.slice(0, 7); // YYYY-MM形式
     document.getElementById("input-date").value = todayStr;
+    document.getElementById("poll-date").value = todayStr;
 
     // タブ切り替え共通処理
     function switchTab(activeTab) {
@@ -317,7 +369,14 @@
       renderComments();
     });
 
-    // スタッフ名プルダウンの更新（検索用＆掲示板投稿用）
+    // Firestoreからアンケート一覧をリアルタイム取得
+    const pollsQuery = query(pollsCol, orderBy("createdAt", "desc"), limit(20));
+    onSnapshot(pollsQuery, (snapshot) => {
+      allPolls = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderPolls();
+    });
+
+    // スタッフ名プルダウンの更新（検索用＆掲示板投稿用＆アンケート用）
     function updateUserFilterOptions() {
       const currentVal = highlightSelect.value;
       const names = [...new Set(allShifts.map(s => s.name))].sort();
@@ -326,14 +385,16 @@
         names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
       highlightSelect.value = currentVal;
 
+      const latestSavedUser = localStorage.getItem("shift_board_user") || "";
+
       // 掲示板の投稿者プルダウンも更新
       const prevSelect = commentUserSelect.value;
       commentUserSelect.innerHTML =
         names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("") +
         `<option value="__custom__">名前を手入力...</option>`;
 
-      if (savedCommentUser && names.includes(savedCommentUser)) {
-        commentUserSelect.value = savedCommentUser;
+      if (latestSavedUser && names.includes(latestSavedUser)) {
+        commentUserSelect.value = latestSavedUser;
         commentUserCustom.classList.add("hidden");
       } else if (prevSelect && prevSelect !== "__custom__" && names.includes(prevSelect)) {
         commentUserSelect.value = prevSelect;
@@ -341,6 +402,23 @@
       } else {
         commentUserSelect.value = "__custom__";
         commentUserCustom.classList.remove("hidden");
+      }
+
+      // アンケートの回答者プルダウンも更新
+      const prevPollSelect = pollUserSelect.value;
+      pollUserSelect.innerHTML =
+        names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("") +
+        `<option value="__custom__">名前を手入力...</option>`;
+
+      if (latestSavedUser && names.includes(latestSavedUser)) {
+        pollUserSelect.value = latestSavedUser;
+        pollUserCustom.classList.add("hidden");
+      } else if (prevPollSelect && prevPollSelect !== "__custom__" && names.includes(prevPollSelect)) {
+        pollUserSelect.value = prevPollSelect;
+        pollUserCustom.classList.add("hidden");
+      } else {
+        pollUserSelect.value = "__custom__";
+        pollUserCustom.classList.remove("hidden");
       }
     }
 
@@ -354,6 +432,153 @@
         localStorage.setItem("shift_board_user", commentUserSelect.value);
       }
     });
+
+    // アンケートの名前プルダウン切り替え
+    pollUserSelect.addEventListener("change", () => {
+      if (pollUserSelect.value === "__custom__") {
+        pollUserCustom.classList.remove("hidden");
+        pollUserCustom.focus();
+      } else {
+        pollUserCustom.classList.add("hidden");
+        localStorage.setItem("shift_board_user", pollUserSelect.value);
+      }
+      renderPolls();
+    });
+
+    pollUserCustom.addEventListener("input", renderPolls);
+
+    // 現在のアンケート回答者名を取得
+    function getPollVoterName() {
+      return pollUserSelect.value === "__custom__"
+        ? pollUserCustom.value.trim()
+        : pollUserSelect.value;
+    }
+
+    // アンケート作成処理
+    document.getElementById("add-poll-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = document.getElementById("poll-title").value.trim();
+      const date = document.getElementById("poll-date").value;
+      if (!title || !date) return;
+
+      document.getElementById("poll-title").value = "";
+      await addDoc(pollsCol, {
+        title,
+        date,
+        responses: {},
+        createdAt: Date.now()
+      });
+    });
+
+    // アンケート一覧の描画
+    function renderPolls() {
+      if (allPolls.length === 0) {
+        pollListEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-2">募集中のアンケートはありません</p>`;
+        return;
+      }
+
+      const currentVoter = getPollVoterName();
+
+      pollListEl.innerHTML = allPolls.map(poll => {
+        const d = new Date(poll.date + "T00:00:00");
+        const dayOfWeek = isNaN(d.getDay()) ? "" : ` (${weekdays[d.getDay()]})`;
+        const dateLabel = `${poll.date.replace(/-/g, "/")}${dayOfWeek}`;
+
+        const responses = poll.responses || {};
+        const attendList = [];
+        const absentList = [];
+
+        Object.entries(responses).forEach(([person, status]) => {
+          if (status === "attend") attendList.push(person);
+          else if (status === "absent") absentList.push(person);
+        });
+
+        attendList.sort((a, b) => a.localeCompare(b, "ja"));
+        absentList.sort((a, b) => a.localeCompare(b, "ja"));
+
+        const myStatus = currentVoter ? responses[currentVoter] : null;
+        const attendBtnStyle = myStatus === "attend"
+          ? "bg-emerald-600 text-white border-emerald-600 font-bold shadow-sm"
+          : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50 font-medium";
+        const absentBtnStyle = myStatus === "absent"
+          ? "bg-rose-600 text-white border-rose-600 font-bold shadow-sm"
+          : "bg-white text-rose-600 border-rose-300 hover:bg-rose-50 font-medium";
+
+        return `
+          <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-bold text-sm text-slate-800 break-words">${escapeHtml(poll.title)}</p>
+                <p class="text-xs font-bold text-emerald-700 mt-0.5">📅 ${escapeHtml(dateLabel)}</p>
+              </div>
+              <button type="button" data-pid="${poll.id}" title="削除"
+                class="del-poll-btn text-slate-300 hover:text-rose-500 text-xs px-1 leading-none shrink-0">
+                ×
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-pid="${poll.id}" data-status="attend"
+                class="vote-poll-btn text-xs py-1.5 rounded-lg border transition active:scale-95 ${attendBtnStyle}">
+                ⭕ 出席
+              </button>
+              <button type="button" data-pid="${poll.id}" data-status="absent"
+                class="vote-poll-btn text-xs py-1.5 rounded-lg border transition active:scale-95 ${absentBtnStyle}">
+                ❌ 欠席
+              </button>
+            </div>
+
+            <div class="bg-white rounded-lg border border-slate-200/80 p-2 space-y-1 text-[11px]">
+              <div class="flex items-start gap-1.5">
+                <span class="font-bold text-emerald-700 whitespace-nowrap">出席 (${attendList.length}人):</span>
+                <span class="text-slate-700 break-words">${attendList.length > 0 ? attendList.map(escapeHtml).join("、") : "なし"}</span>
+              </div>
+              <div class="flex items-start gap-1.5 pt-1 border-t border-slate-100">
+                <span class="font-bold text-rose-600 whitespace-nowrap">欠席 (${absentList.length}人):</span>
+                <span class="text-slate-500 break-words">${absentList.length > 0 ? absentList.map(escapeHtml).join("、") : "なし"}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      document.querySelectorAll(".vote-poll-btn").forEach(btn => {
+        btn.addEventListener("click", async (e) => {
+          const target = e.currentTarget;
+          const pid = target.dataset.pid;
+          const status = target.dataset.status;
+          const voterName = getPollVoterName();
+
+          if (!voterName) {
+            alert("先に回答する自分の名前を入力してください");
+            pollUserCustom.focus();
+            return;
+          }
+
+          localStorage.setItem("shift_board_user", voterName);
+          const poll = allPolls.find(p => p.id === pid);
+          if (!poll) return;
+
+          const updatedResponses = { ...(poll.responses || {}) };
+          if (updatedResponses[voterName] === status) {
+            delete updatedResponses[voterName];
+          } else {
+            updatedResponses[voterName] = status;
+          }
+
+          await updateDoc(doc(db, "polls", pid), {
+            responses: updatedResponses
+          });
+        });
+      });
+
+      document.querySelectorAll(".del-poll-btn").forEach(btn => {
+        btn.addEventListener("click", async (e) => {
+          if (!confirm("このアンケートを削除しますか？")) return;
+          await deleteDoc(doc(db, "polls", e.currentTarget.dataset.pid));
+        });
+      });
+    }
 
     // 掲示板の描画
     function renderComments() {
